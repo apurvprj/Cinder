@@ -1,0 +1,48 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Build outputs
+build/
+dist/
+*.spec
+
+# Generated compiler artifacts
+*.ll
+*.obj
+
+# Generated Windows executables
+*.exe
+
+# Keep source-controlled executable fixtures if ever needed by force-adding them.
+# Release installers should be uploaded to GitHub Releases, not committed here.
+
+# IDE settings
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Local environment files and secrets
+.env
+.env.*
+
+# Python packaging
+*.egg-info/
+wheels/
