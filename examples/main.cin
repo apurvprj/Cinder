@@ -1,0 +1,10 @@
+
+fn main() {
+    let x = 10
+    let y = 20
+
+    im sum: int = x + y
+
+    // Print the result
+    print(sum)
+}

@@ -1,0 +1,32 @@
+
+fn main() {
+    let x = 10
+    let y = 20
+    im sum: int = x + y
+
+    x = 15
+
+    let valid = true
+    let invalid = false
+
+    let result = x + y * 2
+    let negative = -10
+
+    print(sum)
+    print(result)
+
+    if x > 10 {
+        print(1)
+    } else {
+        print(0)
+    }
+
+    while x < 20 {
+        x = x + 1
+    }
+
+    let a = x == 20
+    let b = x != 10
+    let c = x <= 20
+    let d = x >= 20
+}
