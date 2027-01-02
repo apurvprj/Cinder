@@ -27,7 +27,7 @@ Cinder is an experimental programming language focused on readable syntax, stati
 
 Cinder currently targets Windows 10 and Windows 11 on x64 systems.
 
-1. Visit the [Cinder Releases](https://github.com/YOUR_USERNAME/Cinder/releases/latest) page.
+1. Visit the [Cinder Releases](https://github.com/apurvprj/Cinder/releases/latest) page.
 2. Download `Cinder-Setup.exe`.
 3. Run the installer.
 4. Open a new PowerShell or Command Prompt window.
