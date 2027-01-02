@@ -1,48 +1,53 @@
 # Changelog
 
-All notable changes to Cinder will be documented in this file.
+All notable changes to Cinder are documented in this file.
 
-## [0.1.0] - Initial Development Release
+## [0.2.0] - 2027-01-02
 
 ### Added
+- Added range-based `for` loops.
+- Added `break` and `continue` statements.
+- Added dynamic list support.
+- Added list indexing and element access.
+- Added list element assignment.
+- Added the `append()` operation for lists.
+- Added string support.
+- Added additional language examples.
+- Added code generation tests for new features.
 
-- Initial Cinder language implementation.
-- Lexer and tokenization system.
-- Recursive descent parser.
-- Abstract Syntax Tree.
-- Semantic analysis and static type checking.
+### Improved
+- Improved LLVM code generation.
+- Updated compatibility with `llvmlite 0.50`.
+- Improved loop control flow.
+- Improved dynamic list handling.
+- Improved compiler functionality and reliability.
+
+### Testing
+- All 14 code generation tests pass.
+- Added tests for variables and data types.
+- Added tests for arithmetic and comparisons.
+- Added tests for conditional statements and loops.
+- Added tests for `break` and `continue`.
+- Added tests for list creation, indexing, assignment, and append operations.
+- Verified successful compilation and execution of the full integration example.
+
+## [0.1.0] - Initial Release
+
+### Added
+- Initial Cinder compiler implementation.
+- Static type checking.
+- Automatic type inference.
 - Mutable variables using `let`.
 - Immutable variables using `im`.
-- Automatic type inference.
-- Integer, float, and Boolean types.
-- Conditional statements using `if` and `else`.
+- Integer, float, and Boolean data types.
+- Conditional statements (`if` and `else`).
 - `while` loops.
 - Built-in `print()` function.
-- LLVM intermediate representation generation.
-- LLVM optimization support from O0 to O3.
+- LLVM-based code generation.
 - Native Windows x64 executable compilation.
-- Standalone compiler packaging with PyInstaller.
-- Windows installer created with Inno Setup.
-- Initial example programs and benchmarks.
+- LLVM optimization levels O0, O1, O2, and O3.
 
 ### Platform
-
-- Windows 10/11
+- Windows 10
+- Windows 11
 - x64 architecture
-
-### Notes
-
-- Cinder is an early-stage programming language.
-- Language features and compiler behavior may change.
-- Linux and macOS support have not been verified.
-
-## [Unreleased]
-
-### Planned
-
-- Function parameters and return types.
-- String support.
-- Arrays.
-- Improved error messages.
-- Additional language features.
-- Cross-platform compiler support.
