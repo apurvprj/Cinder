@@ -1,20 +1,12 @@
 
 from dataclasses import dataclass, field
-from typing import Optional, Union
+from typing import Optional
 
-
-# =========================
-# Program
-# =========================
 
 @dataclass
 class Program:
     functions: list["FnDecl"] = field(default_factory=list)
 
-
-# =========================
-# Statements
-# =========================
 
 @dataclass
 class FnDecl:
@@ -39,6 +31,13 @@ class Assign:
 
 
 @dataclass
+class IndexAssign:
+    name: str
+    index: object
+    value: object
+
+
+@dataclass
 class IfStmt:
     condition: object
     then_body: list
@@ -51,9 +50,23 @@ class WhileStmt:
     body: list
 
 
-# =========================
-# Expressions
-# =========================
+@dataclass
+class ForStmt:
+    variable: str
+    start: object
+    end: object
+    body: list
+
+
+@dataclass
+class BreakStmt:
+    pass
+
+
+@dataclass
+class ContinueStmt:
+    pass
+
 
 @dataclass
 class BinaryOp:
@@ -65,6 +78,24 @@ class BinaryOp:
 @dataclass
 class CallExpr:
     name: str
+    arguments: list = field(default_factory=list)
+
+
+@dataclass
+class ListLiteral:
+    elements: list = field(default_factory=list)
+
+
+@dataclass
+class IndexExpr:
+    value: object
+    index: object
+
+
+@dataclass
+class MethodCall:
+    value: object
+    method: str
     arguments: list = field(default_factory=list)
 
 

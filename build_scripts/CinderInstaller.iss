@@ -1,5 +1,5 @@
 #define MyAppName "Cinder"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "Cinder"
 #define MyAppExeName "cinder.exe"
 
@@ -10,7 +10,7 @@ AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\Cinder
 DefaultGroupName=Cinder
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 OutputDir=..\release
 OutputBaseFilename=Cinder-Setup

@@ -1,4 +1,3 @@
-
 import argparse
 import shutil
 import subprocess
@@ -44,32 +43,13 @@ def find_latest_version(directory):
 
 
 def find_toolchain():
-    """
-    Prefer the bundled toolchain.
-    Use the installed development toolchain only when running
-    Cinder from Python and the bundled toolchain is unavailable.
-    """
-
     app_dir = get_app_directory()
-
-    # Bundled toolchain paths
     bundled_root = app_dir / "toolchain"
 
-    bundled_lld = (
-        bundled_root / "linker" / "lld-link.exe"
-    )
-
-    bundled_msvc = (
-        bundled_root / "libraries" / "msvc"
-    )
-
-    bundled_um = (
-        bundled_root / "libraries" / "windows" / "um"
-    )
-
-    bundled_ucrt = (
-        bundled_root / "libraries" / "windows" / "ucrt"
-    )
+    bundled_lld = bundled_root / "linker" / "lld-link.exe"
+    bundled_msvc = bundled_root / "libraries" / "msvc"
+    bundled_um = bundled_root / "libraries" / "windows" / "um"
+    bundled_ucrt = bundled_root / "libraries" / "windows" / "ucrt"
 
     required_bundled_files = [
         bundled_lld,
@@ -86,8 +66,6 @@ def find_toolchain():
     ]
 
     if not missing_files:
-        print("Using bundled Cinder toolchain")
-
         return (
             str(bundled_lld),
             bundled_msvc,
@@ -95,19 +73,11 @@ def find_toolchain():
             bundled_ucrt
         )
 
-    # Never silently depend on development tools in packaged mode.
     if getattr(sys, "frozen", False):
-        missing = "\n".join(
-            str(path) for path in missing_files
-        )
-
+        missing = "\n".join(str(path) for path in missing_files)
         raise RuntimeError(
-            "Bundled toolchain is incomplete. Missing files:\n"
-            + missing
+            "Bundled toolchain is incomplete. Missing files:\n" + missing
         )
-
-    # Development fallback
-    print("Bundled toolchain incomplete; checking system tools")
 
     lld_path = shutil.which("lld-link")
 
@@ -153,10 +123,7 @@ def find_toolchain():
     msvc_version = find_latest_version(msvc_root)
     msvc_lib = msvc_version / "lib" / "x64"
 
-    sdk_root = Path(
-        r"C:\Program Files (x86)\Windows Kits\10"
-    )
-
+    sdk_root = Path(r"C:\Program Files (x86)\Windows Kits\10")
     sdk_version = find_latest_version(sdk_root / "Lib")
 
     sdk_um = sdk_version / "um" / "x64"
@@ -180,136 +147,121 @@ def find_toolchain():
 
 
 def compile_file(source_path, output_path, optimization_level=1):
-
     if not source_path.is_file():
         raise FileNotFoundError(
             f"Source file '{source_path}' not found"
         )
 
-    source = source_path.read_text(encoding="utf-8")
-
-    # 1. Lexer
-    lexer = Lexer(source)
-    tokens = lexer.tokenize()
-    print("[1/5] Lexer passed")
-
-    # 2. Parser
-    parser = Parser(tokens)
-    program = parser.parse()
-    print("[2/5] Parser passed")
-
-    if not any(fn.name == "main" for fn in program.functions):
-        raise RuntimeError("Program must contain fn main()")
-
-    # 3. Semantic checker
-    checker = Checker()
-    checker.check(program)
-    print("[3/5] Semantic checker passed")
-
-    # 4. Generate LLVM IR
-    codegen = CodeGen()
-    llvm_ir = codegen.generate(program)
-
-    binding.initialize_native_target()
-    binding.initialize_native_asmprinter()
-
-    triple = binding.get_default_triple()
-
-    if not triple.startswith("x86_64"):
-        raise RuntimeError(
-            f"Expected a 64-bit target, got '{triple}'"
-        )
-
-    target = binding.Target.from_default_triple()
-
-    target_machine = target.create_target_machine(
-        opt=optimization_level,
-        codemodel="default"
-    )
-
-    module = binding.parse_assembly(llvm_ir)
-    module.triple = triple
-    module.data_layout = str(target_machine.target_data)
-
-    module.verify()
-
-    print("[4/5] LLVM IR generated and verified")
-
-    tuning_options = binding.PipelineTuningOptions(
-        speed_level=optimization_level
-    )
-
-    pass_builder = binding.PassBuilder(
-        target_machine,
-        tuning_options
-    )
-
-    module_pass_manager = pass_builder.getModulePassManager()
-    module_pass_manager.run(module, pass_builder)
-
-    module.verify()
-
-    print(f"LLVM optimization O{optimization_level} passed")
-
-    # Save LLVM IR
+    output_path = output_path.resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     ir_path = output_path.with_suffix(".ll")
-    ir_path.write_text(str(module), encoding="utf-8")
-
-    # Generate native object file
-    object_code = target_machine.emit_object(module)
-
     obj_path = output_path.with_suffix(".obj")
-    obj_path.write_bytes(object_code)
 
-    print("[5/5] Native object file generated")
+    try:
+        source = source_path.read_text(encoding="utf-8")
 
-    # Find linker and libraries
-    lld_path, msvc_lib, sdk_um, sdk_ucrt = find_toolchain()
+        lexer = Lexer(source)
+        tokens = lexer.tokenize()
 
-    print("Using LLVM linker:", lld_path)
+        parser = Parser(tokens)
+        program = parser.parse()
 
-    # Link native executable
-    command = [
-        str(lld_path),
-        str(obj_path),
-        f"/out:{output_path.resolve()}",
-        "/machine:x64",
-        "/subsystem:console",
-        "/entry:mainCRTStartup",
+        if not any(fn.name == "main" for fn in program.functions):
+            raise RuntimeError("Program must contain fn main()")
 
-        f"/libpath:{msvc_lib}",
-        f"/libpath:{sdk_um}",
-        f"/libpath:{sdk_ucrt}",
+        checker = Checker()
+        checker.check(program)
 
-        "/defaultlib:libcmt.lib",
-        "/defaultlib:libvcruntime.lib",
-        "/defaultlib:libucrt.lib",
-        "/defaultlib:oldnames.lib",
-        "/defaultlib:kernel32.lib"
-    ]
+        codegen = CodeGen()
+        llvm_ir = codegen.generate(program)
 
-    result = subprocess.run(
-        command,
-        capture_output=True,
-        text=True
-    )
+        binding.initialize_native_target()
+        binding.initialize_native_asmprinter()
 
-    if result.returncode != 0:
-        print(result.stdout)
-        print(result.stderr)
-        raise RuntimeError("Native linking failed")
+        triple = binding.get_default_triple()
 
-    print("\nCinder compilation successful!")
-    print(f"Optimization: O{optimization_level}")
-    print(f"Executable: {output_path}")
-    print(f"LLVM IR: {ir_path}")
-    print(f"Object file: {obj_path}")
+        if not triple.startswith("x86_64"):
+            raise RuntimeError(
+                f"Expected a 64-bit target, got '{triple}'"
+            )
+
+        target = binding.Target.from_default_triple()
+
+        target_machine = target.create_target_machine(
+            opt=optimization_level,
+            codemodel="default"
+        )
+
+        module = binding.parse_assembly(llvm_ir)
+        module.triple = triple
+        module.data_layout = str(target_machine.target_data)
+        module.verify()
+
+        tuning_options = binding.PipelineTuningOptions(
+            speed_level=optimization_level
+        )
+
+        pass_builder = binding.PassBuilder(
+            target_machine,
+            tuning_options
+        )
+
+        module_pass_manager = pass_builder.getModulePassManager()
+        module_pass_manager.run(module, pass_builder)
+
+        module.verify()
+
+        ir_path.write_text(str(module), encoding="utf-8")
+
+        object_code = target_machine.emit_object(module)
+        obj_path.write_bytes(object_code)
+
+        lld_path, msvc_lib, sdk_um, sdk_ucrt = find_toolchain()
+
+        command = [
+            str(lld_path),
+            str(obj_path),
+            f"/out:{output_path}",
+            "/machine:x64",
+            "/subsystem:console",
+            "/entry:mainCRTStartup",
+            f"/libpath:{msvc_lib}",
+            f"/libpath:{sdk_um}",
+            f"/libpath:{sdk_ucrt}",
+            "/defaultlib:libcmt.lib",
+            "/defaultlib:libvcruntime.lib",
+            "/defaultlib:libucrt.lib",
+            "/defaultlib:oldnames.lib",
+            "/defaultlib:kernel32.lib"
+        ]
+
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True
+        )
+
+        if result.returncode != 0:
+            error_output = result.stderr.strip() or result.stdout.strip()
+            raise RuntimeError(
+                error_output or "Native linking failed"
+            )
+
+        if not output_path.is_file():
+            raise RuntimeError("Executable was not generated")
+
+    finally:
+        for temporary_file in (ir_path, obj_path):
+            try:
+                temporary_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    return output_path
 
 
 def main():
-
     argument_parser = argparse.ArgumentParser(
         description="Cinder Native Compiler"
     )
@@ -344,14 +296,16 @@ def main():
         output_path = source_path.with_suffix(".exe")
 
     try:
-        compile_file(
+        executable = compile_file(
             source_path,
             output_path,
             args.opt_level
         )
 
+        print(executable)
+
     except Exception as error:
-        print(f"\nCinder Error: {error}")
+        print(f"Cinder Error: {error}", file=sys.stderr)
         sys.exit(1)
 
 

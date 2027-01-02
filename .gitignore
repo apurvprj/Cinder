@@ -46,3 +46,7 @@ desktop.ini
 # Python packaging
 *.egg-info/
 wheels/
+
+# More
+build_scripts/
+toolchain/

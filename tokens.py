@@ -4,7 +4,6 @@ from enum import Enum, auto
 
 
 class TokenType(Enum):
-    # Keywords
     FN = auto()
     LET = auto()
     IM = auto()
@@ -12,25 +11,33 @@ class TokenType(Enum):
     INT_TYPE = auto()
     FLOAT_TYPE = auto()
     BOOL_TYPE = auto()
+    STR_TYPE = auto()
+    NONE_TYPE = auto()
+    LIST_TYPE = auto()
 
     IF = auto()
+    ELIF = auto()
     ELSE = auto()
     WHILE = auto()
+    FOR = auto()
+    IN = auto()
+    RANGE = auto()
+    BREAK = auto()
+    CONTINUE = auto()
 
     TRUE = auto()
     FALSE = auto()
+    NONE = auto()
 
-    # Identifiers and values
     IDENT = auto()
     NUMBER = auto()
+    STRING = auto()
 
-    # Arithmetic operators
     PLUS = auto()
     MINUS = auto()
     STAR = auto()
     SLASH = auto()
 
-    # Assignment and comparison
     EQ = auto()
     EQEQ = auto()
     NE = auto()
@@ -39,16 +46,18 @@ class TokenType(Enum):
     GT = auto()
     GTE = auto()
 
-    # Symbols
     COLON = auto()
     SEMI = auto()
     COMMA = auto()
+    DOT = auto()
 
     LPAREN = auto()
     RPAREN = auto()
 
     LBRACE = auto()
     RBRACE = auto()
+    LBRACKET = auto()
+    RBRACKET = auto()
 
     NEWLINE = auto()
     EOF = auto()

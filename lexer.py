@@ -1,7 +1,7 @@
 
 import sys
-
 from pathlib import Path
+
 from tokens import Token, TokenType
 
 
@@ -13,13 +13,22 @@ KEYWORDS = {
     "int": TokenType.INT_TYPE,
     "float": TokenType.FLOAT_TYPE,
     "bool": TokenType.BOOL_TYPE,
+    "str": TokenType.STR_TYPE,
+    "none": TokenType.NONE_TYPE,
+    "list": TokenType.LIST_TYPE,
 
     "if": TokenType.IF,
+    "elif": TokenType.ELIF,
     "else": TokenType.ELSE,
     "while": TokenType.WHILE,
+    "for": TokenType.FOR,
+    "in": TokenType.IN,
+    "break": TokenType.BREAK,
+    "continue": TokenType.CONTINUE,
 
     "true": TokenType.TRUE,
     "false": TokenType.FALSE,
+    "None": TokenType.NONE,
 }
 
 
@@ -31,7 +40,6 @@ class Lexer:
     def __init__(self, source):
         self.source = source
         self.tokens = []
-
         self.position = 0
         self.line = 1
         self.column = 1
@@ -39,13 +47,11 @@ class Lexer:
     def current(self):
         if self.position >= len(self.source):
             return None
-
         return self.source[self.position]
 
     def peek(self):
         if self.position + 1 >= len(self.source):
             return None
-
         return self.source[self.position + 1]
 
     def advance(self):
@@ -65,15 +71,12 @@ class Lexer:
         return char
 
     def add_token(self, token_type, value, line, column):
-        self.tokens.append(
-            Token(token_type, value, line, column)
-        )
+        self.tokens.append(Token(token_type, value, line, column))
 
     def skip_comment(self):
         while self.current() is not None:
             if self.current() == "\n":
                 break
-
             self.advance()
 
     def read_number(self):
@@ -98,11 +101,9 @@ class Lexer:
             else:
                 break
 
-        value = self.source[start:self.position]
-
         self.add_token(
             TokenType.NUMBER,
-            value,
+            self.source[start:self.position],
             line,
             column
         )
@@ -122,13 +123,43 @@ class Lexer:
 
         value = self.source[start:self.position]
 
-        token_type = KEYWORDS.get(value, TokenType.IDENT)
-
         self.add_token(
-            token_type,
+            KEYWORDS.get(value, TokenType.IDENT),
             value,
             line,
             column
+        )
+
+    def read_string(self):
+        line = self.line
+        column = self.column
+
+        self.advance()
+        start = self.position
+
+        while self.current() is not None:
+            if self.current() == '"':
+                value = self.source[start:self.position]
+                self.advance()
+
+                self.add_token(
+                    TokenType.STRING,
+                    value,
+                    line,
+                    column
+                )
+                return
+
+            if self.current() == "\n":
+                raise LexerError(
+                    f"Unterminated string at line {line}, "
+                    f"column {column}"
+                )
+
+            self.advance()
+
+        raise LexerError(
+            f"Unterminated string at line {line}, column {column}"
         )
 
     def tokenize(self):
@@ -137,21 +168,21 @@ class Lexer:
             "-": TokenType.MINUS,
             "*": TokenType.STAR,
             "/": TokenType.SLASH,
-
             "=": TokenType.EQ,
-
             ":": TokenType.COLON,
             ";": TokenType.SEMI,
             ",": TokenType.COMMA,
-
+            ".": TokenType.DOT,
             "(": TokenType.LPAREN,
             ")": TokenType.RPAREN,
-
             "{": TokenType.LBRACE,
             "}": TokenType.RBRACE,
+            "[": TokenType.LBRACKET,
+            "]": TokenType.RBRACKET,
         }
 
         two_char_symbols = {
+            "..": TokenType.RANGE,
             "==": TokenType.EQEQ,
             "!=": TokenType.NE,
             "<=": TokenType.LTE,
@@ -163,12 +194,10 @@ class Lexer:
             line = self.line
             column = self.column
 
-            # Spaces and tabs
             if char in " \t\r":
                 self.advance()
                 continue
 
-            # Newlines
             if char == "\n":
                 self.advance()
                 self.add_token(
@@ -179,22 +208,14 @@ class Lexer:
                 )
                 continue
 
-            # Comments
             if char == "/" and self.peek() == "/":
                 self.skip_comment()
                 continue
 
-            # Numbers
-            if char.isdigit():
-                self.read_number()
+            if char == '"':
+                self.read_string()
                 continue
 
-            # Identifiers and keywords
-            if char.isalpha() or char == "_":
-                self.read_identifier()
-                continue
-
-            # Two-character operators
             two_char = char + (self.peek() or "")
 
             if two_char in two_char_symbols:
@@ -209,28 +230,24 @@ class Lexer:
                 )
                 continue
 
-            # Single-character comparison operators
+            if char.isdigit():
+                self.read_number()
+                continue
+
+            if char.isalpha() or char == "_":
+                self.read_identifier()
+                continue
+
             if char == "<":
                 self.advance()
-                self.add_token(
-                    TokenType.LT,
-                    char,
-                    line,
-                    column
-                )
+                self.add_token(TokenType.LT, char, line, column)
                 continue
 
             if char == ">":
                 self.advance()
-                self.add_token(
-                    TokenType.GT,
-                    char,
-                    line,
-                    column
-                )
+                self.add_token(TokenType.GT, char, line, column)
                 continue
 
-            # Other symbols
             if char in symbols:
                 self.advance()
 
@@ -270,9 +287,7 @@ def main():
 
     try:
         source = file_path.read_text(encoding="utf-8")
-
-        lexer = Lexer(source)
-        tokens = lexer.tokenize()
+        tokens = Lexer(source).tokenize()
 
         for token in tokens:
             print(token)

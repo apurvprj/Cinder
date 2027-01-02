@@ -1,8 +1,8 @@
-
 import sys
+import unittest
 from pathlib import Path
 
-from llvmlite import binding
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lexer import Lexer
 from parser import Parser
@@ -10,57 +10,181 @@ from checker import Checker
 from codegen import CodeGen
 
 
-def main():
-    file_path = Path("test.cin")
+class TestCodegen(unittest.TestCase):
 
-    if not file_path.is_file():
-        print("Error: test.cin not found")
-        sys.exit(1)
-
-    try:
-        # Read source
-        source = file_path.read_text(encoding="utf-8")
-
-        # Lexer
+    def compile_source(self, source):
         lexer = Lexer(source)
         tokens = lexer.tokenize()
-        print("[1/5] Lexer passed")
 
-        # Parser
         parser = Parser(tokens)
-        program = parser.parse()
-        print("[2/5] Parser passed")
+        ast = parser.parse()
 
-        # Semantic checker
         checker = Checker()
-        checker.check(program)
-        print("[3/5] Semantic checker passed")
+        checker.check(ast)
 
-        # LLVM code generation
         codegen = CodeGen()
-        llvm_ir = codegen.generate(program)
-        print("[4/5] LLVM IR generated")
+        return codegen.generate(ast)
 
-        # LLVM verification
-        module = binding.parse_assembly(llvm_ir)
-        module.verify()
-        print("[5/5] LLVM verification passed")
+    def test_integer_variable(self):
+        source = """
+fn main() {
+    let x: int = 10
+    print(x)
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
 
-        # Save LLVM IR
-        Path("output.ll").write_text(
-            llvm_ir,
-            encoding="utf-8"
-        )
+    def test_float_variable(self):
+        source = """
+fn main() {
+    let x: float = 10.5
+    print(x)
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
 
-        print("\nLLVM IR saved to output.ll")
+    def test_boolean_variable(self):
+        source = """
+fn main() {
+    let x: bool = true
+    print(x)
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
 
-        print("\nGenerated LLVM IR:")
-        print(llvm_ir)
+    def test_string_variable(self):
+        source = """
+fn main() {
+    let message: str = "Hello"
+    print(message)
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
 
-    except Exception as error:
-        print(f"\nCinder Error: {error}")
-        sys.exit(1)
+    def test_arithmetic(self):
+        source = """
+fn main() {
+    let x = 10 + 5
+    let y = 10 - 5
+    let z = 10 * 5
+    let a = 10 / 5
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_if_statement(self):
+        source = """
+fn main() {
+    let x = 10
+    if x > 5 {
+        print(x)
+    }
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_while_loop(self):
+        source = """
+fn main() {
+    let i = 0
+    while i < 5 {
+        print(i)
+        i = i + 1
+    }
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_for_loop(self):
+        source = """
+fn main() {
+    for i in 0..5 {
+        print(i)
+    }
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_break(self):
+        source = """
+fn main() {
+    let i = 0
+    while i < 5 {
+        if i == 3 {
+            break
+        }
+        i = i + 1
+    }
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_continue(self):
+        source = """
+fn main() {
+    let i = 0
+    while i < 5 {
+        i = i + 1
+        if i == 3 {
+            continue
+        }
+        print(i)
+    }
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_list(self):
+        source = """
+fn main() {
+    let numbers = [10, 20, 30]
+    print(numbers[0])
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_list_assignment(self):
+        source = """
+fn main() {
+    let numbers = [10, 20, 30]
+    numbers[1] = 50
+    print(numbers[1])
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_list_append(self):
+        source = """
+fn main() {
+    let numbers = [10, 20]
+    numbers.append(30)
+    print(numbers[2])
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
+
+    def test_empty_list(self):
+        source = """
+fn main() {
+    let numbers = []
+}
+"""
+        module = self.compile_source(source)
+        self.assertIn("define", str(module))
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

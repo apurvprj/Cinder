@@ -1,0 +1,12 @@
+fn main() {
+    let name = "Cinder"
+    let empty = ""
+    let result = None
+
+    im greeting = "Hello, Cinder"
+    let missing = None
+
+    print(name)
+    print(empty)
+    print(result)
+}

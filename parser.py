@@ -11,10 +11,17 @@ from ast_nodes import (
     FnDecl,
     VarDecl,
     Assign,
+    IndexAssign,
     IfStmt,
     WhileStmt,
+    ForStmt,
+    BreakStmt,
+    ContinueStmt,
     BinaryOp,
     CallExpr,
+    ListLiteral,
+    IndexExpr,
+    MethodCall,
     Literal,
     VarRef,
 )
@@ -74,6 +81,7 @@ class Parser:
             pass
 
     # Program
+
     def parse(self):
         functions = []
 
@@ -86,6 +94,7 @@ class Parser:
         return Program(functions=functions)
 
     # Functions
+
     def parse_function(self):
         self.expect(TokenType.FN, "Expected 'fn'")
 
@@ -98,17 +107,14 @@ class Parser:
         self.expect(TokenType.RPAREN, "Expected ')'")
 
         self.skip_newlines()
-
         self.expect(TokenType.LBRACE, "Expected '{'")
 
         body = self.parse_block()
 
-        return FnDecl(
-            name=name,
-            body=body
-        )
+        return FnDecl(name=name, body=body)
 
     # Blocks
+
     def parse_block(self):
         statements = []
 
@@ -134,13 +140,11 @@ class Parser:
         return statements
 
     # Statements
+
     def parse_statement(self):
         token = self.current()
 
-        if token.type in (
-            TokenType.LET,
-            TokenType.IM
-        ):
+        if token.type in (TokenType.LET, TokenType.IM):
             return self.parse_variable()
 
         if token.type == TokenType.IF:
@@ -149,19 +153,65 @@ class Parser:
         if token.type == TokenType.WHILE:
             return self.parse_while()
 
+        if token.type == TokenType.FOR:
+            return self.parse_for()
+
+        if token.type == TokenType.BREAK:
+            self.advance()
+            return BreakStmt()
+
+        if token.type == TokenType.CONTINUE:
+            self.advance()
+            return ContinueStmt()
+
         if token.type == TokenType.IDENT:
             if self.peek().type == TokenType.EQ:
                 return self.parse_assignment()
 
+            if self.peek().type == TokenType.LBRACKET:
+                return self.parse_index_assignment()
+
             if self.peek().type == TokenType.LPAREN:
                 return self.parse_call()
 
+            if self.peek().type == TokenType.DOT:
+                self.advance()
+                value = VarRef(token.value)
+                return self.parse_method_call(value)
+
         self.error(f"Unexpected token '{token.value}'", token)
 
+    # Types
+
+    def parse_type(self):
+        types = {
+            TokenType.INT_TYPE: "int",
+            TokenType.FLOAT_TYPE: "float",
+            TokenType.BOOL_TYPE: "bool",
+            TokenType.STR_TYPE: "str",
+            TokenType.NONE_TYPE: "none",
+        }
+
+        token = self.current()
+
+        if token.type in types:
+            return types[self.advance().type]
+
+        if self.match(TokenType.LIST_TYPE):
+            self.expect(TokenType.LBRACKET, "Expected '[' after list")
+
+            element_type = self.parse_type()
+
+            self.expect(TokenType.RBRACKET, "Expected ']' after list type")
+
+            return f"list[{element_type}]"
+
+        self.error("Expected a valid type", token)
+
     # Variables
+
     def parse_variable(self):
         declaration = self.advance()
-
         mutable = declaration.type == TokenType.LET
 
         name = self.expect(
@@ -172,21 +222,9 @@ class Parser:
         var_type = None
 
         if self.match(TokenType.COLON):
-            type_token = self.current()
-
-            types = {
-                TokenType.INT_TYPE: "int",
-                TokenType.FLOAT_TYPE: "float",
-                TokenType.BOOL_TYPE: "bool",
-            }
-
-            if type_token.type not in types:
-                self.error("Expected a valid type", type_token)
-
-            var_type = types[self.advance().type]
+            var_type = self.parse_type()
 
         self.expect(TokenType.EQ, "Expected '='")
-
         value = self.parse_expression()
 
         return VarDecl(
@@ -197,21 +235,55 @@ class Parser:
         )
 
     # Assignment
+
     def parse_assignment(self):
         name = self.advance().value
-
         self.expect(TokenType.EQ, "Expected '='")
-
         value = self.parse_expression()
 
-        return Assign(
+        return Assign(name=name, value=value)
+
+    def parse_index_assignment(self):
+        name = self.advance().value
+
+        self.expect(TokenType.LBRACKET, "Expected '['")
+        index = self.parse_expression()
+        self.expect(TokenType.RBRACKET, "Expected ']'")
+
+        self.expect(TokenType.EQ, "Expected '='")
+        value = self.parse_expression()
+
+        return IndexAssign(
             name=name,
+            index=index,
             value=value
         )
 
     # Function calls
+
     def parse_call(self):
         name = self.advance().value
+        self.expect(TokenType.LPAREN, "Expected '('")
+
+        arguments = []
+
+        if self.current().type != TokenType.RPAREN:
+            arguments.append(self.parse_expression())
+
+            while self.match(TokenType.COMMA):
+                arguments.append(self.parse_expression())
+
+        self.expect(TokenType.RPAREN, "Expected ')'")
+
+        return CallExpr(name=name, arguments=arguments)
+
+    def parse_method_call(self, value):
+        self.expect(TokenType.DOT, "Expected '.'")
+
+        method = self.expect(
+            TokenType.IDENT,
+            "Expected method name"
+        ).value
 
         self.expect(TokenType.LPAREN, "Expected '('")
 
@@ -225,33 +297,40 @@ class Parser:
 
         self.expect(TokenType.RPAREN, "Expected ')'")
 
-        return CallExpr(
-            name=name,
+        return MethodCall(
+            value=value,
+            method=method,
             arguments=arguments
         )
 
-    # If / else
+    # If / elif / else
+
     def parse_if(self):
         self.expect(TokenType.IF, "Expected 'if'")
+        return self.parse_conditional()
 
+    def parse_conditional(self):
         condition = self.parse_expression()
 
         self.skip_newlines()
-
         self.expect(TokenType.LBRACE, "Expected '{'")
-
         then_body = self.parse_block()
 
+        position = self.position
         self.skip_newlines()
 
         else_body = None
 
-        if self.match(TokenType.ELSE):
+        if self.match(TokenType.ELIF):
+            else_body = [self.parse_conditional()]
+
+        elif self.match(TokenType.ELSE):
             self.skip_newlines()
-
             self.expect(TokenType.LBRACE, "Expected '{'")
-
             else_body = self.parse_block()
+
+        else:
+            self.position = position
 
         return IfStmt(
             condition=condition,
@@ -260,23 +339,52 @@ class Parser:
         )
 
     # While
+
     def parse_while(self):
         self.expect(TokenType.WHILE, "Expected 'while'")
 
         condition = self.parse_expression()
 
         self.skip_newlines()
-
         self.expect(TokenType.LBRACE, "Expected '{'")
-
         body = self.parse_block()
 
-        return WhileStmt(
-            condition=condition,
+        return WhileStmt(condition=condition, body=body)
+
+    # For
+
+    def parse_for(self):
+        self.expect(TokenType.FOR, "Expected 'for'")
+
+        variable = self.expect(
+            TokenType.IDENT,
+            "Expected loop variable"
+        ).value
+
+        self.expect(TokenType.IN, "Expected 'in'")
+
+        start = self.parse_expression()
+
+        self.expect(
+            TokenType.RANGE,
+            "Expected '..' in for loop range"
+        )
+
+        end = self.parse_expression()
+
+        self.skip_newlines()
+        self.expect(TokenType.LBRACE, "Expected '{'")
+        body = self.parse_block()
+
+        return ForStmt(
+            variable=variable,
+            start=start,
+            end=end,
             body=body
         )
 
     # Expressions
+
     def parse_expression(self):
         left = self.parse_additive()
 
@@ -304,7 +412,6 @@ class Parser:
 
         return left
 
-    # Addition and subtraction
     def parse_additive(self):
         left = self.parse_term()
 
@@ -323,7 +430,6 @@ class Parser:
 
         return left
 
-    # Multiplication and division
     def parse_term(self):
         left = self.parse_factor()
 
@@ -342,7 +448,6 @@ class Parser:
 
         return left
 
-    # Values, unary minus and parentheses
     def parse_factor(self):
         token = self.current()
 
@@ -359,53 +464,79 @@ class Parser:
             self.advance()
 
             if "." in token.value:
-                return Literal(
-                    float(token.value),
-                    "float"
-                )
+                value = Literal(float(token.value), "float")
+            else:
+                value = Literal(int(token.value), "int")
 
-            return Literal(
-                int(token.value),
-                "int"
-            )
+            return self.parse_postfix(value)
+
+        if token.type == TokenType.STRING:
+            self.advance()
+            return self.parse_postfix(Literal(token.value, "str"))
+
+        if token.type == TokenType.NONE:
+            self.advance()
+            return Literal(None, "none")
 
         if token.type == TokenType.TRUE:
             self.advance()
-
-            return Literal(
-                True,
-                "bool"
-            )
+            return Literal(True, "bool")
 
         if token.type == TokenType.FALSE:
             self.advance()
+            return Literal(False, "bool")
 
-            return Literal(
-                False,
-                "bool"
-            )
+        if token.type == TokenType.LBRACKET:
+            self.advance()
+
+            elements = []
+
+            if self.current().type != TokenType.RBRACKET:
+                elements.append(self.parse_expression())
+
+                while self.match(TokenType.COMMA):
+                    if self.current().type == TokenType.RBRACKET:
+                        break
+                    elements.append(self.parse_expression())
+
+            self.expect(TokenType.RBRACKET, "Expected ']'")
+
+            return self.parse_postfix(ListLiteral(elements))
 
         if token.type == TokenType.IDENT:
             if self.peek().type == TokenType.LPAREN:
-                return self.parse_call()
+                value = self.parse_call()
+            else:
+                self.advance()
+                value = VarRef(name=token.value)
 
-            self.advance()
-
-            return VarRef(
-                name=token.value
-            )
+            return self.parse_postfix(value)
 
         if self.match(TokenType.LPAREN):
             expression = self.parse_expression()
-
-            self.expect(
-                TokenType.RPAREN,
-                "Expected ')'"
-            )
-
-            return expression
+            self.expect(TokenType.RPAREN, "Expected ')'")
+            return self.parse_postfix(expression)
 
         self.error("Expected an expression", token)
+
+    def parse_postfix(self, value):
+        while True:
+            if self.match(TokenType.LBRACKET):
+                index = self.parse_expression()
+                self.expect(TokenType.RBRACKET, "Expected ']'")
+
+                value = IndexExpr(
+                    value=value,
+                    index=index
+                )
+
+            elif self.current().type == TokenType.DOT:
+                value = self.parse_method_call(value)
+
+            else:
+                break
+
+        return value
 
 
 def main():
@@ -422,11 +553,8 @@ def main():
     try:
         source = file_path.read_text(encoding="utf-8")
 
-        lexer = Lexer(source)
-        tokens = lexer.tokenize()
-
-        parser = Parser(tokens)
-        program = parser.parse()
+        tokens = Lexer(source).tokenize()
+        program = Parser(tokens).parse()
 
         checker = Checker()
         checker.check(program)
